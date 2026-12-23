@@ -10,3 +10,9 @@ import os
 @app.get("/env")
 def env():
     return {"env": os.getenv("APP_ENV", "dev")}
+import logging
+logging.basicConfig(level=logging.INFO)
+@app.get("/log")
+def log():
+    logging.info("log endpoint called")
+    return {"logged": True}
