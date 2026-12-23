@@ -16,3 +16,6 @@ logging.basicConfig(level=logging.INFO)
 def log():
     logging.info("log endpoint called")
     return {"logged": True}
+@app.get("/agent")
+def agent(task: str = "hello"):
+    return {"task": task, "result": f"Agent received: {task}"}
