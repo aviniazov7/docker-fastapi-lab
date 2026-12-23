@@ -6,3 +6,7 @@ def root():
 @app.get("/health")
 def health():
     return {"healthy": True}
+import os
+@app.get("/env")
+def env():
+    return {"env": os.getenv("APP_ENV", "dev")}
