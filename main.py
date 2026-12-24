@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 
 app = FastAPI()
 logging.basicConfig(level=logging.INFO)
+tasks = []
 
 @app.get("/")
 def root():
@@ -26,5 +27,11 @@ def log():
 @app.get("/agent")
 def agent(task: str = "hello"):
     now = datetime.now(timezone.utc).isoformat()
+    item = {"task": task, "status": "received", "time": now}
+    tasks.append(item)
     logging.info("agent task received: %s at %s", task, now)
-    return {"task": task, "status": "received", "time": now, "result": f"Agent received: {task}"}
+    return {**item, "result": f"Agent received: {task}"}
+
+@app.get("/tasks")
+def list_tasks():
+    return {"count": len(tasks), "tasks": tasks}
