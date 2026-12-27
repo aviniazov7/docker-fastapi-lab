@@ -20,7 +20,7 @@ def root():
 
 @app.get("/health")
 def health():
-    return {"status": "ok"}
+    return {"healthy": True}
 
 
 @app.get("/env")
