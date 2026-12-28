@@ -1,6 +1,8 @@
+import json
 import os
 import logging
 from datetime import datetime, timezone
+from pathlib import Path
 
 import httpx
 from fastapi import FastAPI
@@ -10,7 +12,24 @@ logger = logging.getLogger("agent")
 
 app = FastAPI(title="docker-fastapi-lab")
 
-tasks = []
+TASKS_FILE = Path(os.getenv("TASKS_FILE", "data/tasks.json"))
+
+
+def load_tasks() -> list:
+    if TASKS_FILE.exists():
+        try:
+            return json.loads(TASKS_FILE.read_text())
+        except json.JSONDecodeError:
+            logger.warning("tasks file is broken, starting empty")
+    return []
+
+
+def save_tasks(tasks: list) -> None:
+    TASKS_FILE.parent.mkdir(parents=True, exist_ok=True)
+    TASKS_FILE.write_text(json.dumps(tasks, ensure_ascii=False, indent=2))
+
+
+tasks = load_tasks()
 
 
 @app.get("/")
@@ -41,31 +60,36 @@ async def ask_gemini(task: str) -> str:
 
     url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent"
     payload = {"contents": [{"parts": [{"text": task}]}]}
-    headers = {"x-goog-api-key": api_key}
 
     async with httpx.AsyncClient(timeout=30) as client:
-        response = await client.post(url, json=payload, headers=headers)
+        response = await client.post(url, json=payload, headers={"x-goog-api-key": api_key})
         response.raise_for_status()
         data = response.json()
 
-    return data["candidates"][0]["content"]["parts"][0]["text"]
+    try:
+        return data["candidates"][0]["content"]["parts"][0]["text"]
+    except (KeyError, IndexError, TypeError):
+        return f"Unexpected response: {str(data)[:500]}"
 
 
 @app.get("/agent")
-async def agent(task: str = "hello"):
-    now = datetime.now(timezone.utc).isoformat()
-    logger.info("agent task received: %s at %s", task, now)
-
+async def agent(task: str):
+    entry = {
+        "task": task,
+        "time": datetime.now(timezone.utc).isoformat(),
+        "status": "received",
+    }
     try:
-        answer = await ask_gemini(task)
-        status = "done"
+        entry["answer"] = await ask_gemini(task)
+        entry["status"] = "done"
     except Exception as error:
-        answer = f"Error: {error}"
-        status = "error"
+        entry["answer"] = f"Error: {type(error).__name__}: {error}"
+        entry["status"] = "error"
 
-    record = {"task": task, "answer": answer, "time": now, "status": status}
-    tasks.append(record)
-    return record
+    tasks.append(entry)
+    save_tasks(tasks)
+    logger.info("agent task %s: %s", entry["status"], task)
+    return entry
 
 
 @app.get("/tasks")

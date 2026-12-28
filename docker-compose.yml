@@ -7,3 +7,5 @@ services:
       - APP_ENV=dev
     env_file:
       - .env
+    volumes:
+      - ./data:/app/data
