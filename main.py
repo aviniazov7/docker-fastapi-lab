@@ -14,6 +14,8 @@ app = FastAPI(title="docker-fastapi-lab")
 
 TASKS_FILE = Path(os.getenv("TASKS_FILE", "data/tasks.json"))
 
+BLOCKED_WORDS = ["delete", "remove", "password", "secret", "token"]
+
 
 def load_tasks() -> list:
     if TASKS_FILE.exists():
@@ -79,12 +81,17 @@ async def agent(task: str):
         "time": datetime.now(timezone.utc).isoformat(),
         "status": "received",
     }
-    try:
-        entry["answer"] = await ask_gemini(task)
-        entry["status"] = "done"
-    except Exception as error:
-        entry["answer"] = f"Error: {type(error).__name__}: {error}"
-        entry["status"] = "error"
+    blocked = [word for word in BLOCKED_WORDS if word in task.lower()]
+    if blocked:
+        entry["answer"] = f"Blocked by permissions: {', '.join(blocked)}"
+        entry["status"] = "blocked"
+    else:
+        try:
+            entry["answer"] = await ask_gemini(task)
+            entry["status"] = "done"
+        except Exception as error:
+            entry["answer"] = f"Error: {type(error).__name__}: {error}"
+            entry["status"] = "error"
 
     tasks.append(entry)
     save_tasks(tasks)
